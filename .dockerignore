@@ -1,0 +1,10 @@
+﻿.git
+.venv
+node_modules
+__pycache__
+*.pyc
+.env
+data/raw
+data/processed
+data/chroma_db
+artifacts
