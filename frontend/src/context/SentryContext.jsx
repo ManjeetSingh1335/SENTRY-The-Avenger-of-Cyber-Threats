@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { checkBackendHealth } from '../services/apiClient';
+import {
+  checkBackendHealth,
+  fetchCurrentUser,
+  fetchSystemSummary,
+  getAuthToken,
+  loginWithCredentials,
+  setAuthToken,
+} from '../services/apiClient';
 import {
   INITIAL_AUDIT_LOGS,
   INITIAL_DEFENSE_CONFIG,
@@ -16,6 +23,8 @@ export function SentryProvider({ children }) {
     connected: false,
     message: 'Checking backend...',
   });
+  const [systemSummary, setSystemSummary] = useState(null);
+  const [authUser, setAuthUser] = useState(null);
   const [alerts, setAlerts] = useState(INITIAL_DEMO_ALERTS);
   const [experiments, setExperiments] = useState(INITIAL_DEMO_EXPERIMENTS);
   const [defenseConfig, setDefenseConfig] = useState(INITIAL_DEFENSE_CONFIG);
@@ -32,23 +41,72 @@ export function SentryProvider({ children }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  const refreshSystemSummary = useCallback(async () => {
+    try {
+      const summary = await fetchSystemSummary();
+      setSystemSummary(summary);
+      return summary;
+    } catch {
+      return null;
+    }
+  }, []);
+
   const refreshBackendStatus = useCallback(async () => {
     const result = await checkBackendHealth();
     setBackendStatus({ checked: true, ...result });
+    if (result.connected) {
+      await refreshSystemSummary();
+    }
     return result;
-  }, []);
+  }, [refreshSystemSummary]);
 
   useEffect(() => {
     let active = true;
-    checkBackendHealth().then((result) => {
-      if (active) {
-        setBackendStatus({ checked: true, ...result });
+    async function bootstrap() {
+      const result = await checkBackendHealth();
+      if (!active) return;
+      setBackendStatus({ checked: true, ...result });
+
+      if (result.connected) {
+        try {
+          const summary = await fetchSystemSummary();
+          if (active) setSystemSummary(summary);
+        } catch {
+          // Summary optional when DB is empty/booting.
+        }
+        if (getAuthToken()) {
+          try {
+            const me = await fetchCurrentUser();
+            if (active) setAuthUser(me);
+          } catch {
+            setAuthToken(null);
+          }
+        }
       }
-    });
+    }
+    bootstrap();
     return () => {
       active = false;
     };
   }, []);
+
+  const login = useCallback(
+    async (email, password) => {
+      const res = await loginWithCredentials(email, password);
+      setAuthToken(res.access_token);
+      setAuthUser(res.user);
+      await refreshSystemSummary();
+      notify(`Signed in as ${res.user.email} (${res.user.role}).`);
+      return res.user;
+    },
+    [notify, refreshSystemSummary]
+  );
+
+  const logout = useCallback(() => {
+    setAuthToken(null);
+    setAuthUser(null);
+    notify('Signed out of SENTRY session.');
+  }, [notify]);
 
   const appendAuditLog = useCallback((action, target, outcome = 'Logged') => {
     const entry = {
@@ -100,6 +158,11 @@ export function SentryProvider({ children }) {
     setMobileNavOpen,
     backendStatus,
     refreshBackendStatus,
+    systemSummary,
+    refreshSystemSummary,
+    authUser,
+    login,
+    logout,
     alerts,
     updateAlertStatus,
     experiments,

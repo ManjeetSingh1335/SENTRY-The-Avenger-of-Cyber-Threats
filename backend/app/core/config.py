@@ -2,13 +2,22 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
+BACKEND_DIR = PROJECT_ROOT / "backend"
 ENV_FILE = PROJECT_ROOT / ".env"
+
+
+def _resolve_project_path(raw_path: str) -> Path:
+    candidate = Path(raw_path)
+    if candidate.is_absolute():
+        return candidate
+    return (BACKEND_DIR / candidate).resolve()
+
 
 class Settings(BaseSettings):
     """Centralized application settings loaded from environment variables."""
 
     APP_NAME: str = "SENTRY"
-    APP_VERSION: str = "0.3.0"
+    APP_VERSION: str = "0.4.0"
     API_V1_PREFIX: str = "/api/v1"
     ENVIRONMENT: str = "development"
     DEBUG: bool = False
@@ -33,6 +42,7 @@ class Settings(BaseSettings):
 
     DATA_DIR: str = str(PROJECT_ROOT / "data")
     ARTIFACTS_DIR: str = str(PROJECT_ROOT / "artifacts")
+    ML_RANDOM_SEED: int = 42
 
     model_config = SettingsConfigDict(
         env_file=str(ENV_FILE) if ENV_FILE.exists() else None,
@@ -56,5 +66,18 @@ class Settings(BaseSettings):
             for origin in self.BACKEND_CORS_ORIGINS.split(",")
             if origin.strip()
         ]
+
+    @property
+    def resolved_data_dir(self) -> Path:
+        return _resolve_project_path(self.DATA_DIR)
+
+    @property
+    def resolved_artifacts_dir(self) -> Path:
+        return _resolve_project_path(self.ARTIFACTS_DIR)
+
+    @property
+    def resolved_chroma_dir(self) -> Path:
+        return _resolve_project_path(self.CHROMA_PERSIST_DIR)
+
 
 settings = Settings()

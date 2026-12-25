@@ -27,12 +27,25 @@ import { useSentry } from '../hooks/useSentry';
 import { DEMO_TRAFFIC_SERIES } from '../utils/demoData';
 
 export default function CommandCenterPage() {
-  const { alerts, experiments, defenseConfig, backendStatus, refreshBackendStatus, notify } =
-    useSentry();
-  const openAlerts = alerts.filter((a) => a.status === 'Open').length;
-  const activeDefenses = Object.values(defenseConfig).filter(
-    (v) => v === true
-  ).length;
+  const {
+    alerts,
+    experiments,
+    defenseConfig,
+    backendStatus,
+    systemSummary,
+    refreshBackendStatus,
+    notify,
+  } = useSentry();
+  const openAlerts =
+    systemSummary?.open_alerts ?? alerts.filter((a) => a.status === 'Open').length;
+  const totalAlerts = systemSummary?.total_alerts ?? alerts.length;
+  const trackedExperiments =
+    systemSummary?.tracked_experiments ?? experiments.length;
+  const activeDefenses =
+    systemSummary?.active_guardrails ??
+    Object.values(defenseConfig).filter((v) => v === true).length;
+  const totalDefenses = systemSummary?.total_guardrails ?? 5;
+  const datasetsCount = systemSummary?.datasets_count ?? 0;
 
   return (
     <div className="space-y-5">
@@ -56,7 +69,7 @@ export default function CommandCenterPage() {
                 notify(
                   res.connected
                     ? 'Synced status with backend API.'
-                    : 'Backend API is offline (connect FastAPI in Stage 3).'
+                    : 'Backend API is offline (start FastAPI on port 8000).'
                 );
               }}
               className="rounded-xl border border-sentry-cape bg-white px-3.5 py-2 text-xs font-bold text-sentry-cape-deep hover:bg-sentry-cape-soft"
@@ -73,27 +86,27 @@ export default function CommandCenterPage() {
             icon={ShieldAlert}
             label="Open Alerts"
             value={openAlerts}
-            hint={`${alerts.length} total correlated alerts`}
+            hint={`${totalAlerts} total correlated alerts`}
             tone="blue"
           />
           <KpiCard
             icon={Cpu}
-            label="Hybrid Detection Policy"
-            value="--"
+            label="Ingested Datasets"
+            value={datasetsCount}
             hint="XGBoost + Isolation Forest connect in Stages 5–6"
             tone="blue"
           />
           <KpiCard
             icon={Swords}
             label="Tracked Experiments"
-            value={experiments.length}
+            value={trackedExperiments}
             hint="ML evasion & prompt-injection benchmarks"
             tone="blue"
           />
           <KpiCard
             icon={Network}
             label="Active Guardrails"
-            value={`${activeDefenses} / 5`}
+            value={`${activeDefenses} / ${totalDefenses}`}
             hint="Human approval enforced for containment"
             tone="blue"
           />

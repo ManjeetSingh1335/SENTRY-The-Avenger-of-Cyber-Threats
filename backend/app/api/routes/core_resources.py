@@ -3,14 +3,9 @@ from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, get_db
 from app.db.models.alert import Alert
-from app.db.models.dataset import Dataset
 from app.db.models.experiment import Experiment
 from app.db.models.user import User
-from app.schemas.common import (
-    AlertSummaryOut,
-    DatasetSummaryOut,
-    ExperimentSummaryOut,
-)
+from app.schemas.common import AlertSummaryOut, ExperimentSummaryOut
 
 router = APIRouter(tags=["Core Resources"])
 
@@ -32,19 +27,6 @@ def list_alerts(
         .limit(limit)
         .all()
     )
-
-
-@router.get(
-    "/datasets",
-    response_model=list[DatasetSummaryOut],
-    summary="List registered datasets",
-)
-def list_datasets(
-    db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
-) -> list[Dataset]:
-    """Return ingested datasets and provenance metadata from PostgreSQL."""
-    return db.query(Dataset).order_by(Dataset.id.desc()).all()
 
 
 @router.get(
